@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LogIn } from 'lucide-react';
+import { ArrowRight, CheckCircle2, LockKeyhole } from 'lucide-react';
 import * as authService from '../services/authService';
 
 export default function Login({ onLogin, initialError }) {
@@ -22,22 +22,30 @@ export default function Login({ onLogin, initialError }) {
   }
 
   return (
-    <main className="auth-shell">
-      <section className="auth-card" aria-labelledby="login-title">
-        <p className="eyebrow">Task Flow</p>
-        <h1 id="login-title">Sign in</h1>
-        <p className="muted">Use your employee username and password.</p>
-        <form onSubmit={submit}>
-          <label>
-            Username
-            <input autoComplete="username" required value={username} onChange={(event) => setUsername(event.target.value)} />
-          </label>
-          <label>
-            Password
-            <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary" disabled={busy}><LogIn size={18} />{busy ? 'Signing in…' : 'Sign in'}</button>
+    <main className="login-shell">
+      <section className="login-layout" aria-labelledby="login-title">
+        <div className="login-brand">
+          <span className="login-mark" aria-hidden="true"><CheckCircle2 size={26} /></span>
+          <h1 id="login-title">TaskFlow</h1>
+          <p>Bring your team’s work into focus.</p>
+        </div>
+        <form className="login-form" onSubmit={submit}>
+          <div className="login-fields">
+            <label>
+              <span>Username</span>
+              <input autoComplete="username" autoCapitalize="none" required value={username} onChange={(event) => setUsername(event.target.value)} placeholder="Enter your username" />
+            </label>
+            <label>
+              <span>Password</span>
+              <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" />
+            </label>
+          </div>
+          {error && <p className="login-error" role="alert">{error}</p>}
+          <button className="login-submit" disabled={busy}>
+            {busy ? 'Signing in…' : 'Sign in'}
+            {!busy && <ArrowRight size={18} />}
+          </button>
+          <p className="login-security"><LockKeyhole size={14} />Your account is protected with secure sign-in.</p>
         </form>
       </section>
     </main>

@@ -42,10 +42,14 @@ export async function list() {
 export async function save(task) {
   const now = new Date().toISOString();
   if (!isDemo) {
-    const { data } = task.id ? await api.put(`/api/tasks/${task.id}`, task) : await api.post('/api/tasks', task);
+    const { id, ...payload } = task;
+    const { data } = id ? await api.put(`/api/tasks/${id}`, payload) : await api.post('/api/tasks', payload);
     return normal(data);
   }
   const saved = { ...task, id: task.id || crypto.randomUUID(), createdAt: task.createdAt || now, updatedAt: now };
+  saved.startDate ||= '';
+  saved.progress ??= 0;
+  saved.history ||= [];
   const tasks = load();
   store(task.id ? tasks.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...tasks]);
   return saved;
@@ -53,4 +57,26 @@ export async function save(task) {
 export async function remove(id) {
   if (!isDemo) return api.delete(`/api/tasks/${id}`);
   store(load().filter((t) => t.id !== id));
+}
+
+export async function addComment(id, comment) {
+  if (!isDemo) {
+    const { data } = await api.post(`/api/tasks/${id}/comments`, { comment });
+    return normal(data);
+  }
+  const tasks = load();
+  const updated = tasks.map((task) => task.id === id ? {
+    ...task,
+    history: [...(task.history || []), {
+      id: crypto.randomUUID(),
+      actorName: 'You',
+      action: 'comment',
+      details: comment,
+      createdAt: new Date().toISOString(),
+    }],
+    updatedAt: new Date().toISOString(),
+  } : task);
+  const saved = updated.find((task) => task.id === id);
+  store(updated);
+  return saved;
 }

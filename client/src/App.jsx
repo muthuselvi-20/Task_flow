@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import {
   CalendarDays,
   CheckCircle2,
+  ContactRound,
   FileText,
   LayoutDashboard,
   ListTodo,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import Chatbot from './components/Chatbot';
 import Dashboard from './pages/Dashboard';
+import Employees from './pages/Employees';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
 import Reports from './pages/Reports';
@@ -33,6 +35,7 @@ function Workspace({ user, onUserUpdated, onLogout }) {
   const location = useLocation();
 
   const refreshTasks = useCallback(async () => {
+    setLoading(true);
     try {
       setTasks(await taskService.list());
       setError('');
@@ -84,17 +87,32 @@ function Workspace({ user, onUserUpdated, onLogout }) {
     }
   }
 
-  function updateReportedTask(updatedTask) {
-    setTasks((current) => current.map((task) => task.id === updatedTask.id ? updatedTask : task));
+  async function addTaskComment(id, comment) {
+    try {
+      const updatedTask = await taskService.addComment(id, comment);
+      setTasks((current) => current.map((task) => task.id === updatedTask.id ? updatedTask : task));
+      setActiveTask((current) => current?.id === updatedTask.id ? updatedTask : current);
+      setError('');
+      return updatedTask;
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || requestError.message || 'Could not add the comment.');
+      return null;
+    }
   }
 
-  const actions = { save: saveTask, remove: removeTask, open: setActiveTask };
+  function updateTask(updatedTask) {
+    setTasks((current) => current.map((task) => task.id === updatedTask.id ? updatedTask : task));
+    setActiveTask((current) => current?.id === updatedTask.id ? updatedTask : current);
+  }
+
+  const actions = { save: saveTask, remove: removeTask, comment: addTaskComment, open: setActiveTask };
   const pageTitle = {
     '/': 'Dashboard',
     '/tasks': 'All tasks',
     '/upcoming': 'Upcoming tasks',
     '/completed': 'Completed tasks',
-    '/reports': 'Employee reports',
+    '/reports': user.role === 'manager' ? 'Manager reports' : 'My reports',
+    '/employees': 'Employees',
     '/profile': 'My profile',
   }[location.pathname] || 'Task Flow';
   const showTaskControls = taskPages.has(location.pathname);
@@ -108,7 +126,8 @@ function Workspace({ user, onUserUpdated, onLogout }) {
           <NavLink to="/tasks"><ListTodo size={18} />All tasks</NavLink>
           <NavLink to="/upcoming"><CalendarDays size={18} />Upcoming</NavLink>
           <NavLink to="/completed"><CheckCircle2 size={18} />Completed</NavLink>
-          <NavLink to="/reports"><FileText size={18} />Reports</NavLink>
+          <NavLink to="/reports"><FileText size={18} />{user.role === 'manager' ? 'Manager reports' : 'My reports'}</NavLink>
+          {user.role === 'manager' && <NavLink to="/employees"><ContactRound size={18} />Employees</NavLink>}
           <NavLink to="/profile"><UserRound size={18} />Profile</NavLink>
         </nav>
         <div className="account-summary">
@@ -139,18 +158,27 @@ function Workspace({ user, onUserUpdated, onLogout }) {
           ? <p className="empty" role="status">Loading tasks…</p>
           : <Routes>
             <Route path="/" element={<Dashboard tasks={tasks} actions={actions} />} />
-            <Route path="/tasks" element={<Tasks tasks={tasks} actions={actions} query={query} view="all" />} />
-            <Route path="/upcoming" element={<Tasks tasks={tasks} actions={actions} query={query} view="upcoming" />} />
-            <Route path="/completed" element={<Tasks tasks={tasks} actions={actions} query={query} view="completed" />} />
+            <Route path="/tasks" element={<Tasks tasks={tasks} actions={actions} query={query} view="all" user={user} />} />
+            <Route path="/upcoming" element={<Tasks tasks={tasks} actions={actions} query={query} view="upcoming" user={user} />} />
+            <Route path="/completed" element={<Tasks tasks={tasks} actions={actions} query={query} view="completed" user={user} />} />
           </Routes>)}
         {location.pathname === '/reports' && <Reports user={user} />}
+        {location.pathname === '/employees' && (user.role === 'manager' ? <Employees /> : <Navigate to="/reports" replace />)}
         {location.pathname === '/profile' && <Profile user={user} onUserUpdated={onUserUpdated} />}
         {error && !loading && taskPages.has(location.pathname) && (
           <button type="button" onClick={() => { setLoading(true); refreshTasks(); }}>Retry loading</button>
         )}
         {activeTask && <TaskForm task={activeTask} actions={actions} onClose={() => setActiveTask(null)} user={user} />}
       </main>
-      {user.role === 'employee' && location.pathname === '/' && <Chatbot tasks={tasks} onWorkReported={updateReportedTask} />}
+      {user.role === 'employee' && location.pathname === '/' && (
+        <Chatbot
+          tasks={tasks}
+          taskLoading={loading}
+          taskError={error}
+          onRetry={refreshTasks}
+          onTaskUpdated={updateTask}
+        />
+      )}
     </div>
   );
 }

@@ -5,14 +5,18 @@ Task Flow helps small teams organize tasks and manage employee profiles. Manager
 ## Features and workflows
 
 - Sign in with a username and password.
-- Managers create employee accounts from **Reports**; new accounts are assigned the employee role.
-- Only managers can create tasks. The manager selects an employee by username; employee task edits remain limited to tasks assigned to them.
+- Managers create employee accounts and review the directory from the manager-only **Employees** menu; new accounts are assigned the employee role.
+- The **Upcoming** menu shows future-due open tasks. Managers see tasks across the team; employees see only their assigned tasks.
+- **Manager reports** aggregate MongoDB task data into task statistics, a task-status pie chart, priority breakdown, completion trends, a ranked employee performance bar chart, recent activity, and filtered CSV exports. **My reports** gives employees the same statistics and trends for only their own tasks, plus task history and upcoming deadlines.
+- Managers can create, edit, reassign, and delete tasks, set title, description, status, priority, start/due dates, and optional project, and select assignees by username. Task records, progress, comments, and change history are persisted in MongoDB.
+- Employees can view only their assigned task details, update status and progress, add work comments, and mark their own tasks complete. The Express API rejects employee task creation/deletion and edits to manager-controlled fields.
 - Managers can view all employee names, usernames, departments, roles, and contact numbers. Employees see only their own report.
+- Managers can delete employee accounts from the directory. Assigned tasks and their history are retained and unassigned; task history records the manager's removal action.
 - Users can update their name, department, and contact number from **Profile**. Role is read-only.
 - Employees reveal the password-change form from **Profile** only when they select **Change password**. Password changes require the current password; existing passwords are never displayed.
-- Create, edit, filter, search, complete, and delete tasks. Employees access their own tasks; managers can access all tasks.
-- The employee task assistant opens from the logo launcher at the lower-right of the dashboard and summarizes assigned, pending, completed, due-today, future-due, and **In Progress** tasks.
-- Employees can ask the assistant to report a task they are starting. The task is marked **In Progress**, and the manager sees the employee's message in **Reports**; updates refresh every 15 seconds.
+- Filter and search task cards without horizontal scrolling. Task details include assignment information, comments, and an audit history of task changes.
+- The employee task assistant opens from the illustrated launcher at the lower-right of the dashboard and shows assigned, pending, completed, upcoming, current work, and progress quick actions. It uses authenticated employee task data, displays task cards with status, priority, and deadline, and supports natural-language questions.
+- Employees confirm task starts and completions in the assistant. Starting work marks the task **In Progress**; completing it marks it **Done**. Both actions create in-app updates visible to managers in **Reports**.
 
 ## Architecture
 
@@ -55,11 +59,13 @@ The first manager account is created from the bootstrap environment values only 
 ## Validation and error handling
 
 - Usernames must be 3–30 characters and use letters, numbers, dots, underscores, or hyphens.
+- Task titles are limited to 120 characters, descriptions to 5000 characters, and progress to whole-number percentages from 0 to 100. Start dates must be on or before due dates. Work comments are limited to 2000 characters.
 - Name and department are required. The server assigns new accounts the employee role and ignores role changes from profile updates.
 - Password changes require the current password and a new password of at least 10 characters.
 - Unauthenticated requests receive `401`; non-manager attempts to create accounts receive `403`; missing tasks receive `404`; duplicate usernames receive `409`.
 - Password hashes are excluded from API responses.
 - Employees can only report work for their own tasks, and managers can only read the work-update feed.
+- Report analytics use the authenticated session and MongoDB aggregation; employee report queries are scoped to the signed-in user on the server.
 
 ## Testing
 
@@ -84,7 +90,8 @@ Manually verify the main workflows with a manager and an employee account: sign 
 ## Known limitations
 
 - There is no automated unit or integration test suite yet; the workflows above require a running MongoDB instance.
-- The task assistant uses simple keyword matching rather than a generative AI model. “Today” means open tasks with today's due date; “completed” means tasks currently marked `Done` because completion timestamps are not stored.
+- The task assistant uses simple keyword matching rather than a generative AI model. “Today” means open tasks with today's due date.
+- Completion timestamps are stored for new task completions. For older completed tasks without a timestamp, report history and trends use the task's last update time as the best available date.
 - Work updates are in-app only, not email or push notifications, and the manager report polls every 15 seconds.
 - The initial manager is provisioned through environment variables. There is no public registration, manager promotion, or password-reset flow.
 - Sign-in rate limiting uses in-memory state, so production deployments with multiple API instances should use a shared rate-limit store.

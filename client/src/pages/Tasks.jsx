@@ -5,7 +5,7 @@ import { day } from '../services/taskService';
 
 const blank = { status: '', priority: '', project: '', due: '', sort: 'dueDate' };
 
-export default function Tasks({ tasks, actions, query, view }) {
+export default function Tasks({ tasks, actions, query, view, user }) {
   const [f, setF] = useState(blank);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const date = (t) => t.dueDate?.slice(0, 10) || '';
@@ -35,7 +35,11 @@ export default function Tasks({ tasks, actions, query, view }) {
         <select aria-label="Sort by" value={f.sort} onChange={set('sort')}><option value="dueDate">Sort: due date</option><option value="priority">Sort: priority</option><option value="title">Sort: title</option></select>
         <button onClick={() => setF(blank)}>Clear filters</button>
       </div>
-      <TaskList tasks={shown} actions={actions} empty="No tasks match. Clear the search or filters, or add a task." />
+      <TaskList
+        tasks={shown}
+        actions={actions}
+        empty={`${user.role === 'manager' ? 'No tasks match.' : 'No assigned tasks match.'} Clear the search or filters${user.role === 'manager' ? ', or create a task' : ''}.`}
+      />
     </>
   );
 }

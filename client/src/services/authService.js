@@ -34,6 +34,11 @@ export async function createEmployee(employee) {
   return data.employee;
 }
 
+export async function deleteEmployee(id) {
+  const { data } = await api.delete(`/api/reports/employees/${id}`);
+  return data;
+}
+
 export async function reportWorking(taskId) {
   const { data } = await api.post('/api/work-updates', { taskId });
   return data;
