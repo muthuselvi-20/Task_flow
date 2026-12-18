@@ -65,6 +65,10 @@ dialog label{display:grid;gap:4px;margin-bottom:12px}
 .login-fields{display:grid;gap:15px;padding:clamp(20px,5vw,28px);border:1px solid #dfe8e6;border-radius:20px;background:#ffffffd9;box-shadow:0 18px 55px #18352d12;backdrop-filter:blur(12px)}
 .login-fields label{display:grid;gap:7px;color:#344b49;font-size:14px;font-weight:600}
 .login-fields input{width:100%;min-height:48px;padding:11px 13px;border:1px solid #d9e3e1;border-radius:11px;background:#fff;font-size:16px;font-weight:400;transition:border-color .18s ease,box-shadow .18s ease}
+.login-password-field{position:relative;display:block}
+.login-password-field input{padding-right:48px}
+.login-password-toggle{position:absolute;top:50%;right:7px;display:grid;place-items:center;width:34px;height:34px;padding:0;transform:translateY(-50%);border:0;border-radius:8px;background:transparent;color:#73817f}
+.login-password-toggle:hover{background:#f0f5f3;color:#245c55}
 .login-fields input::placeholder{color:#98a5a3}
 .login-fields input:focus{border-color:#368a7d;outline:0;box-shadow:0 0 0 4px #0f6e6818}
 .login-error{margin:0;padding:10px 12px;border:1px solid #f0c6c2;border-radius:10px;background:#fff5f4;color:var(--danger);font-size:14px}

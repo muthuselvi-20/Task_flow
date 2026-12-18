@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, LockKeyhole } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, LockKeyhole } from 'lucide-react';
 import * as authService from '../services/authService';
 
 export default function Login({ onLogin, initialError }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(initialError || '');
   const [busy, setBusy] = useState(false);
 
@@ -37,7 +38,32 @@ export default function Login({ onLogin, initialError }) {
             </label>
             <label>
               <span>Password</span>
-              <input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" />
+              <span className="login-password-field">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (!event.target.value) setShowPassword(false);
+                  }}
+                  placeholder="Enter your password"
+                />
+                {password && (
+                  <button
+                    className="login-password-toggle"
+                    type="button"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-controls="login-password"
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((visible) => !visible)}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                )}
+              </span>
             </label>
           </div>
           {error && <p className="login-error" role="alert">{error}</p>}
