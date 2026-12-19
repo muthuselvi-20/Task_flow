@@ -43,3 +43,10 @@ Work updates reference an employee and task and store the employee name, task ti
 
 - `User.username` has a unique index.
 - `Task.owner` and `WorkUpdate.employee` have indexes for employee-scoped queries.
+
+## Sample Data
+
+<img width="1917" height="910" alt="Screenshot 2026-12-19 055519" src="https://github.com/user-attachments/assets/b0653467-cd3f-4548-b06a-6ef817677b82" />
+
+<img width="1917" height="903" alt="Screenshot 2026-12-19 055547" src="https://github.com/user-attachments/assets/f5e76a8f-6b84-4852-ba58-4ccb0d31712a" />
+
