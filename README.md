@@ -44,17 +44,75 @@ The project is a MERN-style application: MongoDB stores application data, Expres
 
 ```text
 Task Flow/
-├── client/                 # React/Vite application
-│   ├── public/             # Static assets, favicon, assistant image
-│   └── src/
-│       ├── components/     # Shared task, employee, and chatbot UI
-│       ├── pages/          # Dashboard, reports, profile, and other pages
-│       ├── services/       # API and data services
-│       ├── styles/         # Shared application styles
-│       └── utils/          # Shared task formatting and constants
-└── server/
-    ├── routes/             # Authentication, employee, report, task, and work-update routes
-    └── index.js            # Express setup and MongoDB connection
+├── .vscode/
+│   ├── launch.json
+│   └── settings.json
+├── client/
+│   ├── public/
+│   │   ├── favicon.svg
+│   │   └── task-assistant-bot.png
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── Chatbot.jsx
+│   │   │   ├── EmployeeCard.jsx
+│   │   │   ├── TaskForm.jsx
+│   │   │   └── TaskList.jsx
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Employees.jsx
+│   │   │   ├── Login.jsx
+│   │   │   ├── Profile.jsx
+│   │   │   ├── Reports.jsx
+│   │   │   └── Tasks.jsx
+│   │   ├── services/
+│   │   │   ├── api.js
+│   │   │   ├── authService.js
+│   │   │   ├── reportService.js
+│   │   │   └── taskService.js
+│   │   ├── styles/
+│   │   │   └── global.css
+│   │   ├── utils/
+│   │   │   └── taskUtils.js
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── tests/
+│   │   └── run-tests.js
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── .oxlintrc.json
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── README.md
+│   └── vite.config.js
+├── docs/
+│   ├── 01_Project_Overview.md
+│   ├── 02_Requirements.md
+│   ├── 03_System_Architecture.md
+│   ├── 04_Database_Design.md
+│   ├── 05_API_Documentation.md
+│   ├── 06_Testing_Documentation.md
+│   ├── 07_Code0_Usage.md
+│   └── 08_Known_Limitations.md
+├── screenshots/
+│   └── .gitkeep
+├── server/
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── employeeRoutes.js
+│   │   ├── reportRoutes.js
+│   │   ├── taskRoutes.js
+│   │   └── workUpdateRoutes.js
+│   ├── tests/
+│   │   └── run-tests.js
+│   ├── .env.example
+│   ├── .gitignore
+│   ├── index.js
+│   ├── package-lock.json
+│   └── package.json
+├── README.md
+└── test report.md
 ```
 
 ## Run locally
@@ -190,22 +248,16 @@ Report filters are passed as query parameters: `from`, `to`, `employee`, `status
 
 ## Development checks
 
-Run the frontend lint and production build:
+From the repository root, run the automated frontend tests, lint, production build, and backend tests:
 
 ```powershell
-cd client
-npm run lint
-npm run build
+npm --prefix client test -- --run
+npm --prefix client run lint
+npm --prefix client run build
+npm --prefix server test
 ```
 
-Check backend JavaScript syntax:
-
-```powershell
-cd server
-node --check index.js
-```
-
-There is currently no automated unit or integration test suite. For end-to-end verification, run MongoDB and both applications, then test manager and employee accounts separately.
+The client suite covers service requests, utility behavior, and server-rendered output for the main pages and components. The backend suite checks validation, report scoping, history limits, manager authorization, health status, and unauthenticated route access. It does not exercise successful MongoDB-backed API operations; verify those separately with a test database and manager/employee accounts before release. See [Testing Documentation](docs/06_Testing_Documentation.md) for the coverage details and manual checks.
 
 ## Security notes
 
