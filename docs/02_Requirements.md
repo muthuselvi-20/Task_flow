@@ -1,44 +1,97 @@
-# Requirements
+This document lists the technologies and versions used by the Task Flow application.
 
-## Roles
+## Technology Stack
 
-### Manager
+| Area | Technology | Version |
+|---|---|---|
+| Frontend | React | `^19.3.1` |
+| Frontend | React DOM | `^19.3.1` |
+| Routing | React Router DOM | `^7.18.8` |
+| Build Tool | Vite | `^8.3.5` |
+| Icons | Lucide React | `^1.93.0` |
+| Backend Runtime | Node.js | `20.19+` recommended |
+| Backend Framework | Express.js | `^5.1.0` |
+| Database | MongoDB | Local installation or MongoDB Atlas |
+| ODM | Mongoose | `^9.13.6` |
+| Authentication | JSON Web Token (`jsonwebtoken`) | `^9.0.3` |
+| Password Hashing | bcryptjs | `^3.0.3` |
+| HTTP Client | Axios | `^1.22.0` |
+| Middleware | CORS | `^2.8.5` |
+| Middleware | Cookie Parser | `^1.4.7` |
+| Environment Configuration | dotenv | `^16.5.0` |
+| Rate Limiting | express-rate-limit | `^8.7.6` |
+| Code Quality | Oxlint | `^1.89.0` |
 
-- Create, edit, assign, and delete tasks.
-- Create and delete employee accounts.
-- View team task data, analytics, employee performance, and work updates.
-- Update personal profile and password.
+## Development Dependencies
 
-### Employee
+| Technology | Version |
+|---|---|
+| `@vitejs/plugin-react` | `^6.1.2` |
+| `@types/react` | `^19.3.0` |
+| `@types/react-dom` | `^19.3.0` |
 
-- View only tasks assigned to their account.
-- Update task status and progress, add comments, and report work.
-- View personal analytics and task history.
-- Update personal profile and password.
+## System Requirements
 
-## Functional requirements
+| Requirement | Recommended |
+|---|---|
+| Node.js | `20.19` or later |
+| npm | Version compatible with the installed Node.js |
+| MongoDB | Local MongoDB server or MongoDB Atlas |
+| Operating System | Windows, Linux, or macOS |
+| Browser | Latest Chrome, Edge, or Firefox |
 
-- Sign-in accepts a username and password. Usernames are normalized to lowercase.
-- Sessions use an HTTP-only cookie and expire after eight hours.
-- Tasks support `Todo`, `In Progress`, `Review`, and `Done` statuses and `Low`, `Medium`, `High`, and `Urgent` priorities.
-- A task may have a start date, due date, project, labels, progress, and history.
-- Task start dates cannot be later than due dates. Progress is an integer from 0 to 100.
-- Completing a task sets progress to 100 and records its completion time.
-- Deleting an employee keeps their tasks and history but removes their assignment.
-- Employee reports are scoped to the signed-in employee.
+## Installation
 
-## Validation and limits
+### 1. Install Node.js
 
-- Employee usernames: 3–30 lowercase letters, digits, dots, underscores, or hyphens.
-- Temporary and changed passwords: at least 10 characters; bootstrap manager password: at least 12.
-- Task title: at most 120 characters; description: at most 5,000; project: at most 100.
-- Task comments: non-empty and at most 2,000 characters.
-- JSON request bodies are limited to 100 KB.
+Install a supported Node.js version from [nodejs.org](https://nodejs.org/). npm is included with Node.js.
 
-## Operational and security requirements
+Verify the installation:
 
-- Configure a MongoDB URI, a private JWT secret of at least 32 characters, and the correct client origin.
-- Use HTTPS for production and set `CLIENT_ORIGIN` to the deployed frontend origin.
-- Keep environment files and credentials private.
-- The API enforces authorization; hiding frontend controls is not a security boundary.
-- A database outage must be reported as service unavailable rather than appearing as a successful health check.
+```bash
+node --version
+npm --version
+```
+
+### 2. Install backend dependencies
+
+From the project root:
+
+```bash
+cd server
+npm install
+```
+
+### 3. Install frontend dependencies
+
+Open another terminal from the project root:
+
+```bash
+cd client
+npm install
+```
+
+### 4. Set up MongoDB
+
+Use either:
+
+- **MongoDB Community Server** running locally, or
+- **MongoDB Atlas** as a cloud-hosted database.
+
+Configure the MongoDB connection string in `server/.env` using the `MONGODB_URI` variable.
+
+## Verify Installed Package Versions
+
+Run these commands inside the relevant project folder:
+
+```bash
+npm list --depth=0
+```
+
+To check the Node.js and npm versions:
+
+```bash
+node --version
+npm --version
+```
+
