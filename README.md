@@ -44,9 +44,6 @@ The project is a MERN-style application: MongoDB stores application data, Expres
 
 ```text
 Task Flow/
-├── .vscode/
-│   ├── launch.json
-│   └── settings.json
 ├── client/
 │   ├── public/
 │   │   ├── favicon.svg
