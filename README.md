@@ -75,7 +75,6 @@ Task Flow/
 │   │   └── main.jsx
 │   ├── tests/
 │   │   └── run-tests.js
-│   ├── .env.example
 │   ├── .gitignore
 │   ├── .oxlintrc.json
 │   ├── index.html
@@ -92,8 +91,6 @@ Task Flow/
 │   ├── 06_Testing_Documentation.md
 │   ├── 07_Code0_Usage.md
 │   └── 08_Known_Limitations.md
-├── screenshots/
-│   └── .gitkeep
 ├── server/
 │   ├── routes/
 │   │   ├── authRoutes.js
@@ -103,7 +100,6 @@ Task Flow/
 │   │   └── workUpdateRoutes.js
 │   ├── tests/
 │   │   └── run-tests.js
-│   ├── .env.example
 │   ├── .gitignore
 │   ├── index.js
 │   ├── package-lock.json
