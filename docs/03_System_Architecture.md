@@ -18,6 +18,9 @@ Express API
           ▼
        MongoDB
 ```
+## Architecture Diagram
+<img width="1000" height="567" alt="Screenshot 2026-12-19 065752" src="https://github.com/user-attachments/assets/b442db32-f5ba-43bf-a0d1-689e93d8692b" />
+
 
 ## Important directories
 
