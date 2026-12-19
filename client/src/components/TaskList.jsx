@@ -1,6 +1,5 @@
 import { Check, Circle } from 'lucide-react';
-
-export const formatDate = (d) => d ? new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not set';
+import { formatDate } from '../utils/taskUtils';
 
 export default function TaskList({ tasks, actions, empty = 'No tasks here yet.' }) {
   if (!tasks.length) return <p className="empty">{empty}</p>;

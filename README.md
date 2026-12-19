@@ -50,9 +50,11 @@ Task Flow/
 │       ├── components/     # Shared task, employee, and chatbot UI
 │       ├── pages/          # Dashboard, reports, profile, and other pages
 │       ├── services/       # API and data services
-│       └── styles/         # Shared application styles
+│       ├── styles/         # Shared application styles
+│       └── utils/          # Shared task formatting and constants
 └── server/
-    └── index.js            # Express API, Mongoose models, and authorization
+    ├── routes/             # Authentication, employee, report, task, and work-update routes
+    └── index.js            # Express setup and MongoDB connection
 ```
 
 ## Run locally
@@ -115,6 +117,13 @@ VITE_API_BASE_URL=http://localhost:3001
 Open `http://localhost:5173` in a browser. Start MongoDB and the API before using the application.
 
 > **Using MongoDB:** Set `VITE_API_BASE_URL` to the API URL. If it is unset, the client enables its local demo fallback, which stores sample tasks in browser local storage instead of MongoDB.
+
+## Troubleshooting
+
+- **The frontend cannot reach the API:** Confirm the server is running, check `http://localhost:3001/api/health`, and make sure `client/.env` has the correct `VITE_API_BASE_URL`. Restart Vite after changing the environment file.
+- **The API cannot connect to MongoDB:** Confirm MongoDB is running and `MONGODB_URI` in `server/.env` points to the right database.
+- **The server rejects its configuration:** Set `JWT_SECRET` to at least 32 characters and configure the bootstrap manager username and a password of at least 12 characters.
+- **Login or cross-origin requests fail:** Check the manager credentials and ensure `CLIENT_ORIGIN` exactly matches the frontend origin, including scheme and port.
 
 ## Roles and permissions
 

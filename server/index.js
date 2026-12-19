@@ -6,6 +6,11 @@ import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
+import createAuthRoutes from './routes/authRoutes.js';
+import createEmployeeRoutes from './routes/employeeRoutes.js';
+import createReportRoutes from './routes/reportRoutes.js';
+import createTaskRoutes from './routes/taskRoutes.js';
+import createWorkUpdateRoutes from './routes/workUpdateRoutes.js';
 
 const app = express();
 const port = Number(process.env.PORT) || 3001;
@@ -361,12 +366,15 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN || 'http://localhost:5173', cre
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
-app.get('/api/health', (_req, res) => res.json({
-  status: 'ok',
-  database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-}));
+app.get('/api/health', (_req, res) => {
+  const connected = mongoose.connection.readyState === 1;
+  return res.status(connected ? 200 : 503).json({
+    status: connected ? 'ok' : 'unavailable',
+    database: connected ? 'connected' : 'disconnected',
+  });
+});
 
-app.post('/api/auth/login', loginLimiter, async (req, res) => {
+async function login(req, res) {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = await User.findOne({ username }).select('+passwordHash');
@@ -377,16 +385,18 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
   const token = jwt.sign({}, jwtSecret, { subject: user._id.toString(), expiresIn: '8h' });
   res.cookie(sessionCookie, token, { ...cookieOptions(), maxAge: sessionDurationMs });
   return res.json({ user: serializeUser(user) });
-});
+}
 
-app.post('/api/auth/logout', (_req, res) => {
+function logout(_req, res) {
   res.clearCookie(sessionCookie, cookieOptions());
   return res.status(204).end();
-});
+}
 
-app.get('/api/auth/me', requireAuth, (req, res) => res.json({ user: serializeUser(req.user) }));
+function currentUser(req, res) {
+  return res.json({ user: serializeUser(req.user) });
+}
 
-app.patch('/api/profile', requireAuth, async (req, res) => {
+async function updateProfile(req, res) {
   const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
   const department = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
   const contactNumber = typeof req.body?.contactNumber === 'string' ? req.body.contactNumber.trim() : '';
@@ -397,9 +407,9 @@ app.patch('/api/profile', requireAuth, async (req, res) => {
   req.user.contactNumber = contactNumber;
   await req.user.save();
   return res.json({ user: serializeUser(req.user) });
-});
+}
 
-app.put('/api/profile/password', requireAuth, async (req, res) => {
+async function changePassword(req, res) {
   const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
   const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
   if (newPassword.length < 10) {
@@ -412,44 +422,58 @@ app.put('/api/profile/password', requireAuth, async (req, res) => {
   user.passwordHash = await bcrypt.hash(newPassword, 12);
   await user.save();
   return res.json({ message: 'Password updated.' });
+}
+
+const authRoutes = createAuthRoutes({
+  loginLimiter,
+  requireAuth,
+  login,
+  logout,
+  currentUser,
+  updateProfile,
+  changePassword,
 });
+app.use('/api', authRoutes);
 
-app.get('/api/reports/employees', requireAuth, async (req, res) => {
-  const employees = req.user.role === 'manager'
-    ? await User.find({ role: 'employee' }).sort({ name: 1 })
-    : [req.user];
-  return res.json({ employees: employees.map(serializeUser) });
+const employeeRoutes = createEmployeeRoutes({
+  requireAuth,
+  requireManager,
+  listEmployees: async (req, res) => {
+    const employees = req.user.role === 'manager'
+      ? await User.find({ role: 'employee' }).sort({ name: 1 })
+      : [req.user];
+    return res.json({ employees: employees.map(serializeUser) });
+  },
+  createEmployee: async (req, res) => {
+    const result = validateEmployee(req.body);
+    if (result.error) return res.status(400).json({ error: result.error });
+
+    const { password, ...details } = result.employee;
+    const employee = await User.create({
+      ...details,
+      role: 'employee',
+      passwordHash: await bcrypt.hash(password, 12),
+    });
+    return res.status(201).json({ employee: serializeUser(employee) });
+  },
+  deleteEmployee: async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Employee not found.' });
+    const employee = await User.findOne({ _id: req.params.id, role: 'employee' });
+    if (!employee) return res.status(404).json({ error: 'Employee not found.' });
+
+    const assignedTasks = await Task.find({ owner: employee._id });
+    for (const task of assignedTasks) {
+      recordTaskEvent(task, req.user, 'assignment', `Unassigned from ${employee.username} because the employee account was deleted.`);
+      task.owner = null;
+      await task.save();
+    }
+    await User.deleteOne({ _id: employee._id, role: 'employee' });
+    return res.json({ employeeId: employee._id.toString(), unassignedTaskCount: assignedTasks.length });
+  },
 });
+app.use('/api', employeeRoutes);
 
-app.post('/api/reports/employees', requireAuth, requireManager, async (req, res) => {
-  const result = validateEmployee(req.body);
-  if (result.error) return res.status(400).json({ error: result.error });
-
-  const { password, ...details } = result.employee;
-  const employee = await User.create({
-    ...details,
-    role: 'employee',
-    passwordHash: await bcrypt.hash(password, 12),
-  });
-  return res.status(201).json({ employee: serializeUser(employee) });
-});
-
-app.delete('/api/reports/employees/:id', requireAuth, requireManager, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Employee not found.' });
-  const employee = await User.findOne({ _id: req.params.id, role: 'employee' });
-  if (!employee) return res.status(404).json({ error: 'Employee not found.' });
-
-  const assignedTasks = await Task.find({ owner: employee._id });
-  for (const task of assignedTasks) {
-    recordTaskEvent(task, req.user, 'assignment', `Unassigned from ${employee.username} because the employee account was deleted.`);
-    task.owner = null;
-    await task.save();
-  }
-  await User.deleteOne({ _id: employee._id, role: 'employee' });
-  return res.json({ employeeId: employee._id.toString(), unassignedTaskCount: assignedTasks.length });
-});
-
-app.get('/api/reports/analytics', requireAuth, async (req, res) => {
+async function getAnalytics(req, res) {
   const parsed = await reportFilters(req.query, req.user);
   if (parsed.error) return res.status(400).json({ error: parsed.error });
   const { taskMatch, taskConditions, activityMatch, filters, fromDate, toDate } = parsed;
@@ -663,22 +687,12 @@ app.get('/api/reports/analytics', requireAuth, async (req, res) => {
   }
 
   return res.json(result);
-});
+}
 
-app.get('/api/work-updates', requireAuth, requireManager, async (_req, res) => {
-  const updates = await WorkUpdate.find().sort({ createdAt: -1 }).limit(50);
-  return res.json({
-    updates: updates.map((update) => ({
-      id: update._id.toString(),
-      employeeName: update.employeeName,
-      taskTitle: update.taskTitle,
-      message: update.message,
-      createdAt: update.createdAt.toISOString(),
-    })),
-  });
-});
+const reportRoutes = createReportRoutes({ requireAuth, getAnalytics });
+app.use('/api', reportRoutes);
 
-app.post('/api/work-updates', requireAuth, async (req, res) => {
+async function createWorkUpdate(req, res) {
   if (req.user.role !== 'employee') {
     return res.status(403).json({ error: 'Only employees can send work updates.' });
   }
@@ -715,118 +729,138 @@ app.post('/api/work-updates', requireAuth, async (req, res) => {
       createdAt: update.createdAt.toISOString(),
     },
   });
-});
+}
 
-app.get('/api/tasks', requireAuth, async (req, res) => {
-  const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
-  const tasks = await Task.find(filter).sort({ createdAt: -1 }).populate('owner', 'name username role');
-  res.json(tasks.map(serializeTask));
-});
-
-app.post('/api/tasks', requireAuth, requireManager, async (req, res) => {
-  const result = validateTask(req.body);
-  if (result.error) return res.status(400).json({ error: result.error });
-  const assignment = await resolveTaskOwner(req.user, req.body, null);
-  if (assignment.error) return res.status(400).json({ error: assignment.error });
-
-  const task = await Task.create({
-    ...result.task,
-    owner: assignment.owner,
-    completedAt: result.task.status === 'Done' ? new Date() : null,
-    history: [{
-      actor: req.user._id,
-      actorName: req.user.name,
-      action: 'created',
-      details: `Assigned to ${req.body.assigneeUsername.trim().toLowerCase()}.`,
-    }],
-  });
-  await task.populate('owner', 'name username role');
-  return res.status(201).json(serializeTask(task));
-});
-
-app.put('/api/tasks/:id', requireAuth, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
-  if (req.user.role === 'employee') {
-    const editableFields = new Set(['status', 'progress']);
-    if (Object.keys(req.body || {}).some((field) => !editableFields.has(field))) {
-      return res.status(403).json({ error: 'Employees can only update task status and progress.' });
-    }
-  }
-  const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
-  const existing = await Task.findOne({ _id: req.params.id, ...filter });
-  if (!existing) return res.status(404).json({ error: 'Task not found.' });
-
-  const result = validateTask(req.body, serializeTask(existing));
-  if (result.error) return res.status(400).json({ error: result.error });
-  const assignment = await resolveTaskOwner(req.user, req.body, existing);
-  if (assignment.error) return res.status(400).json({ error: assignment.error });
-
-  const previousStatus = existing.status;
-  const previousProgress = existing.progress ?? 0;
-  const previousOwnerId = existing.owner?.toString() || '';
-  const statusChanged = existing.status !== result.task.status;
-  const progressChanged = previousProgress !== result.task.progress;
-  const ownerChanged = previousOwnerId !== assignment.owner.toString();
-  const detailsChanged = ['title', 'description', 'priority', 'startDate', 'dueDate', 'project', 'labels']
-    .some((field) => JSON.stringify(existing[field] ?? '') !== JSON.stringify(result.task[field] ?? ''));
-  let assignmentDetails = '';
-  if (ownerChanged) {
-    const previousOwner = previousOwnerId
-      ? await User.findById(previousOwnerId).select('username').lean()
-      : null;
-    const nextOwner = await User.findById(assignment.owner).select('username').lean();
-    assignmentDetails = previousOwner
-      ? `Reassigned from ${previousOwner.username} to ${nextOwner.username}.`
-      : `Assigned to ${nextOwner.username}.`;
-  }
-
-  Object.assign(existing, result.task, { owner: assignment.owner });
-  if (result.task.status === 'Done' && statusChanged) existing.completedAt = new Date();
-  else if (result.task.status !== 'Done') existing.completedAt = null;
-  if (detailsChanged) recordTaskEvent(existing, req.user, 'details', 'Task details were updated.');
-  if (ownerChanged) recordTaskEvent(existing, req.user, 'assignment', assignmentDetails);
-  if (statusChanged) {
-    recordTaskEvent(existing, req.user, 'status', `Status changed from ${previousStatus} to ${result.task.status}.`);
-  }
-  if (progressChanged) {
-    recordTaskEvent(existing, req.user, 'progress', `Progress updated from ${previousProgress}% to ${result.task.progress}%.`);
-  }
-  await existing.save();
-  if (req.user.role === 'employee' && statusChanged && result.task.status === 'Done') {
-    await WorkUpdate.create({
-      employee: req.user._id,
-      employeeName: req.user.name,
-      task: existing._id,
-      taskTitle: existing.title,
-      message: `${req.user.name} completed "${existing.title}".`,
+const workUpdateRoutes = createWorkUpdateRoutes({
+  requireAuth,
+  requireManager,
+  listWorkUpdates: async (_req, res) => {
+    const updates = await WorkUpdate.find().sort({ createdAt: -1 }).limit(50);
+    return res.json({
+      updates: updates.map((update) => ({
+        id: update._id.toString(),
+        employeeName: update.employeeName,
+        taskTitle: update.taskTitle,
+        message: update.message,
+        createdAt: update.createdAt.toISOString(),
+      })),
     });
-  }
-  await existing.populate('owner', 'name username role');
-  return res.json(serializeTask(existing));
+  },
+  createWorkUpdate,
 });
+app.use('/api', workUpdateRoutes);
 
-app.post('/api/tasks/:id/comments', requireAuth, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
-  const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
-  if (!comment) return res.status(400).json({ error: 'Comment cannot be empty.' });
-  if (comment.length > 2000) return res.status(400).json({ error: 'Comment must be 2000 characters or fewer.' });
+const taskRoutes = createTaskRoutes({
+  requireAuth,
+  requireManager,
+  listTasks: async (req, res) => {
+    const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
+    const tasks = await Task.find(filter).sort({ createdAt: -1 }).populate('owner', 'name username role');
+    res.json(tasks.map(serializeTask));
+  },
+  createTask: async (req, res) => {
+    const result = validateTask(req.body);
+    if (result.error) return res.status(400).json({ error: result.error });
+    const assignment = await resolveTaskOwner(req.user, req.body, null);
+    if (assignment.error) return res.status(400).json({ error: assignment.error });
 
-  const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
-  const task = await Task.findOne({ _id: req.params.id, ...filter });
-  if (!task) return res.status(404).json({ error: 'Task not found.' });
-  recordTaskEvent(task, req.user, 'comment', comment);
-  await task.save();
-  await task.populate('owner', 'name username role');
-  return res.status(201).json(serializeTask(task));
+    const task = await Task.create({
+      ...result.task,
+      owner: assignment.owner,
+      completedAt: result.task.status === 'Done' ? new Date() : null,
+      history: [{
+        actor: req.user._id,
+        actorName: req.user.name,
+        action: 'created',
+        details: `Assigned to ${req.body.assigneeUsername.trim().toLowerCase()}.`,
+      }],
+    });
+    await task.populate('owner', 'name username role');
+    return res.status(201).json(serializeTask(task));
+  },
+  updateTask: async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
+    if (req.user.role === 'employee') {
+      const editableFields = new Set(['status', 'progress']);
+      if (Object.keys(req.body || {}).some((field) => !editableFields.has(field))) {
+        return res.status(403).json({ error: 'Employees can only update task status and progress.' });
+      }
+    }
+    const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
+    const existing = await Task.findOne({ _id: req.params.id, ...filter });
+    if (!existing) return res.status(404).json({ error: 'Task not found.' });
+
+    const result = validateTask(req.body, serializeTask(existing));
+    if (result.error) return res.status(400).json({ error: result.error });
+    const assignment = await resolveTaskOwner(req.user, req.body, existing);
+    if (assignment.error) return res.status(400).json({ error: assignment.error });
+
+    const previousStatus = existing.status;
+    const previousProgress = existing.progress ?? 0;
+    const previousOwnerId = existing.owner?.toString() || '';
+    const statusChanged = existing.status !== result.task.status;
+    const progressChanged = previousProgress !== result.task.progress;
+    const ownerChanged = previousOwnerId !== assignment.owner.toString();
+    const detailsChanged = ['title', 'description', 'priority', 'startDate', 'dueDate', 'project', 'labels']
+      .some((field) => JSON.stringify(existing[field] ?? '') !== JSON.stringify(result.task[field] ?? ''));
+    let assignmentDetails = '';
+    if (ownerChanged) {
+      const previousOwner = previousOwnerId
+        ? await User.findById(previousOwnerId).select('username').lean()
+        : null;
+      const nextOwner = await User.findById(assignment.owner).select('username').lean();
+      assignmentDetails = previousOwner
+        ? `Reassigned from ${previousOwner.username} to ${nextOwner.username}.`
+        : `Assigned to ${nextOwner.username}.`;
+    }
+
+    Object.assign(existing, result.task, { owner: assignment.owner });
+    if (result.task.status === 'Done' && statusChanged) existing.completedAt = new Date();
+    else if (result.task.status !== 'Done') existing.completedAt = null;
+    if (detailsChanged) recordTaskEvent(existing, req.user, 'details', 'Task details were updated.');
+    if (ownerChanged) recordTaskEvent(existing, req.user, 'assignment', assignmentDetails);
+    if (statusChanged) {
+      recordTaskEvent(existing, req.user, 'status', `Status changed from ${previousStatus} to ${result.task.status}.`);
+    }
+    if (progressChanged) {
+      recordTaskEvent(existing, req.user, 'progress', `Progress updated from ${previousProgress}% to ${result.task.progress}%.`);
+    }
+    await existing.save();
+    if (req.user.role === 'employee' && statusChanged && result.task.status === 'Done') {
+      await WorkUpdate.create({
+        employee: req.user._id,
+        employeeName: req.user.name,
+        task: existing._id,
+        taskTitle: existing.title,
+        message: `${req.user.name} completed "${existing.title}".`,
+      });
+    }
+    await existing.populate('owner', 'name username role');
+    return res.json(serializeTask(existing));
+  },
+  addComment: async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
+    const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : '';
+    if (!comment) return res.status(400).json({ error: 'Comment cannot be empty.' });
+    if (comment.length > 2000) return res.status(400).json({ error: 'Comment must be 2000 characters or fewer.' });
+
+    const filter = req.user.role === 'manager' ? {} : { owner: req.user._id };
+    const task = await Task.findOne({ _id: req.params.id, ...filter });
+    if (!task) return res.status(404).json({ error: 'Task not found.' });
+    recordTaskEvent(task, req.user, 'comment', comment);
+    await task.save();
+    await task.populate('owner', 'name username role');
+    return res.status(201).json(serializeTask(task));
+  },
+  deleteTask: async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
+    const deleted = await Task.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Task not found.' });
+
+    return res.status(204).end();
+  },
 });
-
-app.delete('/api/tasks/:id', requireAuth, requireManager, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Task not found.' });
-  const deleted = await Task.findByIdAndDelete(req.params.id);
-  if (!deleted) return res.status(404).json({ error: 'Task not found.' });
-
-  return res.status(204).end();
-});
+app.use('/api', taskRoutes);
 
 app.use((error, _req, res, _next) => {
   if (error.code === 11000) return res.status(409).json({ error: 'That username is already in use.' });

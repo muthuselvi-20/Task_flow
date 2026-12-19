@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { day } from '../services/taskService';
 import * as authService from '../services/authService';
-
-export const STATUSES = ['Todo', 'In Progress', 'Review', 'Done'];
-export const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
+import { PRIORITIES, STATUSES } from '../utils/taskUtils';
 
 function displayDate(value) {
   if (!value) return 'Not set';

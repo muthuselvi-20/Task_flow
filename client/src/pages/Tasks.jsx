@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import TaskList from '../components/TaskList';
-import { PRIORITIES, STATUSES } from '../components/TaskForm';
+import { PRIORITIES, STATUSES } from '../utils/taskUtils';
 import { day } from '../services/taskService';
 
 const blank = { status: '', priority: '', project: '', due: '', sort: 'dueDate' };

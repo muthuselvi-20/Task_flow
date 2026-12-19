@@ -184,6 +184,7 @@ function Workspace({ user, onUserUpdated, onLogout }) {
 }
 
 export default function App() {
+  const location = useLocation();
   const [user, setUser] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [sessionError, setSessionError] = useState('');
@@ -212,7 +213,7 @@ export default function App() {
     }
   }
 
-  if (checkingSession) {
+  if (checkingSession && location.pathname !== '/login') {
     return <main className="auth-shell"><p role="status">Checking your session…</p></main>;
   }
 

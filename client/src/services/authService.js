@@ -6,6 +6,12 @@ export async function currentUser() {
 }
 
 export async function login(username, password) {
+  const { data: health } = await api.get('/api/health', {
+    validateStatus: (status) => status === 503 || (status >= 200 && status < 300),
+  });
+  if (health.database !== 'connected') {
+    throw new Error('The database connection is unavailable. Try again after the service is restored.');
+  }
   const { data } = await api.post('/api/auth/login', { username, password });
   return data.user;
 }
