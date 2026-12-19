@@ -896,7 +896,11 @@ async function start() {
   });
 }
 
-start().catch((error) => {
-  console.error('Could not start Task Flow API:', error.message);
-  process.exitCode = 1;
-});
+export { app, recordTaskEvent, reportFilters, requireManager, validateEmployee, validateTask };
+
+if (process.env.NODE_ENV !== 'test') {
+  start().catch((error) => {
+    console.error('Could not start Task Flow API:', error.message);
+    process.exitCode = 1;
+  });
+}

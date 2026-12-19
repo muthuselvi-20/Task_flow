@@ -1,22 +1,21 @@
 # Testing Documentation
 
-## Available automated checks
+## Automated checks
 
-Run commands from the indicated directory:
+Run the test suites, lint, and production build from the repository root:
 
 ```powershell
-# Frontend production build
-cd client
-npm run build
-
-# Frontend lint
-npm run lint
-
-# Backend syntax check (from repository root)
-node --check server\index.js
+npm --prefix client test -- --run
+npm --prefix client run lint
+npm --prefix client run build
+npm --prefix server test
 ```
 
-The project currently has no dedicated automated unit or API integration test script. Lint may report warnings in existing frontend files; review them separately from failures.
+The client suite uses Node's built-in test runner and Vite's SSR module loader. It checks task utilities, API service requests, task service ID normalization and CRUD endpoints, and server-rendered output for the major pages and components. These are unit and render checks, not browser interaction or end-to-end tests.
+
+The backend suite starts the actual Express app on a temporary local port without connecting to MongoDB. It checks the disconnected health response, unauthenticated access to protected route paths, invalid cookies, unknown endpoints, task and employee validation, report date validation and employee scoping, manager authorization, and the task-history retention limit.
+
+**Coverage limitation:** Authenticated successful API workflows that read or write MongoDB (including task CRUD, employee CRUD, comments, work updates, and populated analytics) are not exercised by this suite. Run the manual checks below against a dedicated, non-production MongoDB database before release. Tests do not require or connect to a developer's configured database.
 
 ## Manual test checklist
 
